@@ -15,6 +15,19 @@ const ctx = canvas.getContext('2d');
 canvas.width = W; canvas.height = H;
 ctx.imageSmoothingEnabled = false;
 
+// Letterbox the fixed 1280×800 stage: the canvas scales to fit the window
+// while keeping its aspect ratio, centred, never stretched.
+function fitCanvas() {
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = `${Math.floor(W * scale)}px`;
+  canvas.style.height = `${Math.floor(H * scale)}px`;
+  canvas.style.left = '50%';
+  canvas.style.top = '50%';
+  canvas.style.transform = 'translate(-50%, -50%)';
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed')) || (shot ? 7 : (Date.now() % 100000));
@@ -32,6 +45,13 @@ if (shot) {
 const autopilot = shot ? createAutopilot(G, shot) : null;
 window.__game = G;
 window.__shotReady = false;
+
+// Losing focus pauses the evening (screenshot runs are exempt: headless
+// pages report focus differently and must never stall).
+if (!shot) {
+  window.addEventListener('blur', () => { G.paused = true; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) G.paused = true; });
+}
 
 // ---- input ----
 const input = { held: false, pressed: false, released: false, recast: false };
@@ -104,6 +124,7 @@ function doAction(action, data) {
     case 'sell-all': if (sellBasket(G) > 0) sfx.coin(); break;
     case 'buy': buyUpgrade(data); break;
     case 'next-day': startNextDay(G); break;
+    case 'resume': G.paused = false; sfx.ui(); break;
   }
 }
 
@@ -113,7 +134,7 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const frameInput = autopilot ? autopilot() : input;
-  let scaled = dt * (G.timeScale || 1);
+  let scaled = G.paused ? 0 : dt * (G.timeScale || 1);
   while (scaled > 0) {
     const step = Math.min(0.033, scaled);
     update(G, step, frameInput);

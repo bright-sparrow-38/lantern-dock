@@ -4,7 +4,7 @@
 // released, recast} struct each frame, so keyboard, mouse and the
 // screenshot autopilot all drive the exact same code paths.
 
-import { SPECIES, BAITS, RARITIES, fishValue } from './fishdata.js';
+import { SPECIES, BAITS, RARITIES, QUEST_TEMPLATES, fishValue } from './fishdata.js';
 import { recordCatch, storeSave } from './save.js';
 import { sfx } from './audio.js';
 
@@ -30,7 +30,9 @@ export function createGame(save, seed) {
   const G = {
     save, rng: makeRng(seed), t: 0,
     mode: 'idle', overlay: null,
-    weather: 'clear', combo: 0, rippleT: 0,
+    weather: 'clear', combo: 0, rippleT: 0, paused: false,
+    quests: [], bestCombo: 0,
+    dayStats: freshDayStats(),
     dayLeft: DAY_LEN, day: save.daysFished + 1,
     baitIdx: 0, power: 0, powerDir: 1,
     bobber: { x: ROD_TIP.x, y: ROD_TIP.y, tx: 0, flyT: 0, dip: 0 },
@@ -43,6 +45,7 @@ export function createGame(save, seed) {
     rodBend: 0, castCount: 0,
   };
   G.weather = G.rng() < 0.4 ? 'rain' : 'clear';   // each evening rolls its own weather
+  dealQuests(G);
   for (let i = 0; i < 11; i++) spawnFish(G, true);
   return G;
 }
@@ -58,6 +61,53 @@ export const basketValue = (G) => G.basket.reduce((s, f) => s + f.value, 0);
 export const currentBait = (G) => BAITS[G.baitIdx];
 
 function say(G, text, dur = 2.6) { G.message = text; G.messageT = dur; }
+
+function freshDayStats() {
+  return { total: 0, byLayer: [0, 0, 0], maxKg: 0, rainCatches: 0, rareCatches: 0, distinct: [], glowCatches: 0, nightRare: 0 };
+}
+
+// Deal the evening's two quests: distinct templates, rain quests only when
+// it is actually raining.
+export function dealQuests(G) {
+  const pool = QUEST_TEMPLATES.filter((t) => !t.rainOnly || G.weather === 'rain');
+  const picks = [];
+  while (picks.length < 2 && pool.length) {
+    const i = Math.floor(G.rng() * pool.length);
+    picks.push(pool.splice(i, 1)[0]);
+  }
+  G.quests = picks.map((t) => ({ kind: t.kind, ...t.make(G.day, G.rng), done: false }));
+}
+
+export function questProgress(G, q) {
+  const s = G.dayStats;
+  switch (q.kind) {
+    case 'layer': return s.byLayer[q.layer];
+    case 'heavy': return s.maxKg;
+    case 'total': return s.total;
+    case 'rain': return s.rainCatches;
+    case 'rare': return s.rareCatches;
+    case 'value': return basketValue(G);
+    case 'combo': return G.bestCombo;
+    case 'distinct': return s.distinct.length;
+    case 'glow': return s.glowCatches;
+    case 'nightrare': return s.nightRare;
+    default: return 0;
+  }
+}
+
+// Pay out any quest whose target is met. Called after every landed fish,
+// the only moment progress can change.
+function checkQuests(G) {
+  for (const q of G.quests) {
+    if (!q.done && questProgress(G, q) >= q.target) {
+      q.done = true;
+      G.save.coins += q.reward;
+      storeSave(G.save);
+      say(G, `Quest complete: ${q.text}  (+${q.reward} coins)`, 3.2);
+      sfx.coin();
+    }
+  }
+}
 
 function pickSpecies(G) {
   const nf = nightFactor(G);
@@ -145,12 +195,27 @@ export function landFish(G, fish) {
   const kg = G._shotKg ?? Math.round((s.minKg + G.rng() * (s.maxKg - s.minKg)) * 10) / 10;
   G._shotKg = undefined;
   G.combo += 1;
+  G.bestCombo = Math.max(G.bestCombo, G.combo);
   // Combo: from the 3rd consecutive catch, +10% value per combo step, capped +50%.
   const bonusPct = G.combo >= 3 ? Math.min(50, (G.combo - 2) * 10) : 0;
   const baseValue = fishValue(s, kg);
   const value = Math.round(baseValue * (1 + bonusPct / 100));
   const isRecord = recordCatch(G.save, s, kg);
+  // Completing the logbook earns the Golden Rod skin, once.
+  if (!G.save.goldenRod && Object.keys(G.save.codex).length >= SPECIES.length) {
+    G.save.goldenRod = true;
+    say(G, 'LOGBOOK COMPLETE! The Golden Rod is yours!', 4);
+    sparkle(G, 300, WATER_Y - 120);
+  }
   storeSave(G.save);
+  // Feed the day's quest counters.
+  const st = G.dayStats;
+  st.total += 1; st.byLayer[s.layer] += 1;
+  st.maxKg = Math.max(st.maxKg, kg);
+  if (G.weather === 'rain') st.rainCatches += 1;
+  if (s.rarity >= 2) { st.rareCatches += 1; if (nightFactor(G) > 0.5) st.nightRare += 1; }
+  if (!st.distinct.includes(s.id)) st.distinct.push(s.id);
+  if (s.glow) st.glowCatches += 1;
   G.basket.push({ species: s, kg, value });
   G.lastCatch = { species: s, kg, value, baseValue, bonusPct, combo: G.combo, isRecord, count: G.basket.length, dayValue: basketValue(G) };
   G.fishes = G.fishes.filter((f) => f !== fish);
@@ -159,6 +224,7 @@ export function landFish(G, fish) {
   splash(G, 372, WATER_Y, 26);
   sparkle(G, 372, WATER_Y - 60);
   sfx.caught();
+  checkQuests(G);
   spawnFish(G);
 }
 
@@ -211,7 +277,9 @@ export function startNextDay(G) {
   G.day = G.save.daysFished + 1;
   G.dayLeft = DAY_LEN;
   G.weather = G.rng() < 0.4 ? 'rain' : 'clear';
-  G.combo = 0;
+  G.combo = 0; G.bestCombo = 0;
+  G.dayStats = freshDayStats();
+  dealQuests(G);
   G.mode = 'idle'; G.overlay = null; G.target = null;
   G.bobber.x = ROD_TIP.x; G.bobber.y = ROD_TIP.y;
   say(G, `Evening ${G.day} on the dock. The lanterns are lit.`, 2.6);
@@ -252,6 +320,10 @@ export function update(G, dt, input) {
       const k = Math.min(1, G.bobber.flyT);
       G.bobber.x = ROD_TIP.x + (G.bobber.tx - ROD_TIP.x) * k;
       G.bobber.y = ROD_TIP.y + (WATER_Y - ROD_TIP.y) * k - Math.sin(k * Math.PI) * 120;
+      // The Golden Rod leaves a glittering trail behind the cast.
+      if (G.save.goldenRod && G.rng() < 0.75) {
+        G.particles.push({ kind: 'spark', x: G.bobber.x, y: G.bobber.y, vx: (G.rng() - 0.5) * 24, vy: 12, life: 0.55, t: 0 });
+      }
       G.rodBend = 0.5 * (1 - k);
       if (k >= 1) landBobber(G);
       break;
@@ -310,10 +382,10 @@ export function update(G, dt, input) {
       const inGreen = r.tension >= 28 && r.tension <= 78;
       // Stamina: lunges burn it, green-zone reeling burns it faster. A spent
       // fish stops lunging and, close to the dock, throws one last leap.
-      if (r.struggleOn) r.stamina = Math.max(0, r.stamina - dt * 0.045);
+      if (r.struggleOn) r.stamina = Math.max(0, r.stamina - dt * 0.06);
       if (input.held) {
         r.dist -= (inGreen ? 14.5 : 7) * reelSpeedMult(G) * (0.65 + 0.35 * r.stamina) * dt;
-        if (inGreen) r.stamina = Math.max(0, r.stamina - dt * 0.09);
+        if (inGreen) r.stamina = Math.max(0, r.stamina - dt * 0.11);
       } else {
         r.dist += (r.struggleOn ? 4.6 : 1.1) * dt;   // slack line lets it run
       }
@@ -322,7 +394,7 @@ export function update(G, dt, input) {
       const k = 1 - Math.max(0, r.dist) / 100;
       f.x = G.hook.x + (378 - G.hook.x) * k + Math.sin(G.t * (r.struggleOn ? 16 : 6)) * (r.struggleOn ? 13 : 4);
       f.y = G.hook.y + (WATER_Y + 26 - G.hook.y) * k * k;
-      if (!r.leaped && r.stamina <= 0.15 && r.dist < 42) {
+      if (!r.leaped && r.stamina <= 0.2 && r.dist < 52) {
         r.leaped = true; r.leapT = 0.85;
         splash(G, f.x, WATER_Y, 30); sfx.splash();
         say(G, 'It leaps clear of the water — almost yours!', 1.6);

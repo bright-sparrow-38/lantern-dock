@@ -45,8 +45,12 @@ counted, the basket priced, the best catch named.
    is counted into today's basket and your permanent logbook.
 7. **Sell and upgrade** — coins buy a faster rod, a stronger line, a brighter
    lantern (more night vision, stronger rare-fish pull) and new baits.
-8. **Tomorrow evening** — the logbook, records and gear carry over
+8. **Chase the evening's quests** — two are dealt each day (layer catches,
+   heavy fish, rain catches, combos…), tracked live in the corner panel
+   and paid in coins the moment they complete.
+9. **Tomorrow evening** — the logbook, records and gear carry over
    (localStorage), so each night you can chase heavier, rarer fish.
+   Complete all 12 species to earn the Golden Rod and its glittering cast.
 
 ## Fish of Lantern Dock (12 original species)
 
@@ -154,12 +158,31 @@ then the combo bonus applies.
   clicks, coin chimes, ambient water); there are no image or audio assets
   and no network requests.
 
+## How a run works
+
+One run is one evening, about three minutes from dusk to deep night:
+
+| Time | What happens |
+|---|---|
+| 0:00 | The evening opens: weather is rolled (clear or rain), two quests are dealt, the sky is orange. |
+| 0:00–0:40 | Early dusk. Common fish cruise the shallows; learn the cast and the strike timing. |
+| 0:40–1:40 | The light thins. Midwater fish grow bolder; combos start paying. Sell a fish or two if the shop calls. |
+| 1:40–2:30 | Night falls. Rare weights climb, the water darkens to your lantern's reach, glowing fish show. |
+| 2:30–3:00 | Deep night — the best minutes for epics and the Dusk Leviathan, if your line can hold them. |
+| 3:00 | The lanterns dim: the day-end tally lists every fish, prices the basket, scores your quests and best combo. Sell, upgrade, and tomorrow evening begins with new weather and new quests. |
+
+Coins, gear, codex records and the Golden Rod (complete all 12 species)
+persist between evenings in localStorage.
+
 ## Screenshots
 
-1. `screenshots/1-cast.jpg` — bobber down, fish circling below
-2. `screenshots/2-reel.jpg` — mid-fight: bent rod, live tension meter
-3. `screenshots/3-catch.jpg` — catch card: species, weight, value, count
-4. `screenshots/4-shop.jpg` — the dock shop: today's catch priced, gear shelves
+![Casting at dusk: bobber down, fish circling below](screenshots/1-cast.jpg)
+
+![Reeling in the rain: bent rod, tension and stamina meters](screenshots/2-reel.jpg)
+
+![A legendary catch: species, weight, value and combo bonus](screenshots/3-catch.jpg)
+
+![The dock shop: today's catch priced, four upgrade shelves](screenshots/4-shop.jpg)
 
 ## Entry build
 

@@ -38,10 +38,28 @@ export const SPECIES = [
 // Baits. `depth` is the layer the hook settles in; `rareBoost` multiplies the
 // spawn weight of Rare-and-above species; `unlock` is the shop level needed.
 export const BAITS = [
-  { id: 'worm',  name: 'Garden Worm', depth: 0, rareBoost: 1.0, unlock: 0, color: '#c46a7d', hint: 'Shallows · reliable' },
-  { id: 'grub',  name: 'Glow Grub',   depth: 1, rareBoost: 1.5, unlock: 1, color: '#a8e063', hint: 'Midwater · brighter fish' },
-  { id: 'moth',  name: 'Night Moth',  depth: 0, rareBoost: 2.2, unlock: 2, color: '#e8ddff', hint: 'Shallows · night hunters' },
-  { id: 'lure',  name: 'Deep Lure',   depth: 2, rareBoost: 2.8, unlock: 3, color: '#ffb84d', hint: 'Deep · the big dark ones' },
+  { id: 'worm',  name: 'Garden Worm', depth: 0, rareBoost: 1.0, unlock: 0, color: '#c46a7d', hint: 'Shallows' },
+  { id: 'grub',  name: 'Glow Grub',   depth: 1, rareBoost: 1.5, unlock: 1, color: '#a8e063', hint: 'Midwater +rare' },
+  { id: 'moth',  name: 'Night Moth',  depth: 0, rareBoost: 2.2, unlock: 2, color: '#e8ddff', hint: 'Night +rare' },
+  { id: 'lure',  name: 'Deep Lure',   depth: 2, rareBoost: 2.8, unlock: 3, color: '#ffb84d', hint: 'Deep +rare' },
+];
+
+// Daily quest templates. Each evening deals two quests from this pool;
+// targets and rewards scale gently with the day count so later evenings
+// ask a little more and pay a little better. `kind` keys into the progress
+// counters sim.js maintains; the rain template only enters the pool on
+// rainy evenings.
+export const QUEST_TEMPLATES = [
+  { kind: 'layer',    make: (day, rng) => { const layer = Math.floor(rng() * 3); const n = 2 + Math.floor(day / 3); return { layer, target: n, text: `Catch ${n} ${LAYERS[layer]} fish`, reward: 30 + n * 12 }; } },
+  { kind: 'heavy',    make: (day) => { const kg = Math.min(6, 2 + day * 0.5); return { target: kg, text: `Land a fish over ${kg.toFixed(1)} kg`, reward: 50 + day * 8 }; } },
+  { kind: 'total',    make: (day) => { const n = 3 + Math.floor(day / 2); return { target: n, text: `Catch ${n} fish today`, reward: 25 + n * 10 }; } },
+  { kind: 'rain',     rainOnly: true, make: (day) => { const n = 2 + Math.floor(day / 3); return { target: n, text: `Catch ${n} fish in the rain`, reward: 40 + n * 14 }; } },
+  { kind: 'rare',     make: (day) => { const n = 1 + Math.floor(day / 4); return { target: n, text: `Catch ${n} Rare-or-better fish`, reward: 55 + n * 25 }; } },
+  { kind: 'value',    make: (day) => { const v = 80 + day * 30; return { target: v, text: `Fill the basket to ${v} coins`, reward: 45 + day * 8 }; } },
+  { kind: 'combo',    make: (day) => { const n = Math.min(6, 3 + Math.floor(day / 3)); return { target: n, text: `Reach a ×${n} combo`, reward: 40 + n * 12 }; } },
+  { kind: 'distinct', make: (day) => { const n = Math.min(5, 3 + Math.floor(day / 3)); return { target: n, text: `Catch ${n} different species`, reward: 40 + n * 14 }; } },
+  { kind: 'glow',     make: (day) => { const n = 1 + Math.floor(day / 3); return { target: n, text: `Catch ${n} glowing fish`, reward: 45 + n * 20 }; } },
+  { kind: 'nightrare', make: (day) => ({ target: 1, text: 'Catch a Rare+ fish after dark', reward: 70 + day * 8 }) },
 ];
 
 // Shop upgrade tracks. Each has three purchasable levels; the renderer shows

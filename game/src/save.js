@@ -14,19 +14,38 @@ export function defaultSave() {
     totalCatches: 0,
     bestDayValue: 0,
     daysFished: 0,
+    goldenRod: false,
   };
 }
 
+// A corrupted or hand-edited save must never crash the game: every field is
+// type-checked and clamped, and anything unusable falls back to defaults.
 export function loadSave() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultSave();
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return defaultSave();
     const base = defaultSave();
+    const num = (v, d, max = 1e9) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : d);
+    const lvl = (v) => Math.min(3, Math.floor(num(v, 0, 3)));
+    const codex = {};
+    if (parsed.codex && typeof parsed.codex === 'object') {
+      for (const [id, e] of Object.entries(parsed.codex)) {
+        if (e && typeof e === 'object') codex[id] = { count: Math.floor(num(e.count, 0)), bestKg: num(e.bestKg, 0, 100) };
+      }
+    }
     return {
-      ...base, ...parsed,
-      upgrades: { ...base.upgrades, ...(parsed.upgrades || {}) },
-      codex: parsed.codex || {},
+      coins: Math.floor(num(parsed.coins, 0)),
+      upgrades: {
+        rod: lvl(parsed.upgrades?.rod), line: lvl(parsed.upgrades?.line),
+        lamp: lvl(parsed.upgrades?.lamp), bait: lvl(parsed.upgrades?.bait),
+      },
+      codex,
+      totalCatches: Math.floor(num(parsed.totalCatches, 0)),
+      bestDayValue: Math.floor(num(parsed.bestDayValue, 0)),
+      daysFished: Math.floor(num(parsed.daysFished, 0)),
+      goldenRod: parsed.goldenRod === true,
     };
   } catch { return defaultSave(); }
 }

@@ -15,7 +15,7 @@ export function createAutopilot(G, shot) {
   let stage = 'cast';
   let catchesDone = 0;
   const needCatches = shot === 'catch' ? 3 : shot === 'shop' ? 3 : 0;
-  G.timeScale = shot === 'catch' || shot === 'shop' ? 3.0 : 1.6;
+  G.timeScale = shot === 'catch' || shot === 'shop' ? 3.0 : shot === 'reel' ? 2.2 : 1.6;
   // Weather per shot: a golden clear cover, a rainy fight, a clear trophy.
   G.weather = shot === 'reel' ? 'rain' : 'clear';
 
@@ -43,13 +43,22 @@ export function createAutopilot(G, shot) {
 
     // reel / catch / shop share the road: cast, bite, reel — repeated for
     // the catch and shop shots so the counter and basket are honestly earned.
+    // The reel shot first lands two fish (so the combo flame is lit), then
+    // photographs the third fish's last leap: stamina spent, tension high
+    // in the green, rain falling.
     if (G.mode === 'idle' && stage === 'cast') { startCast(G, 62); stage = 'fish'; }
     else if (G.mode === 'waiting') hurryTheFish();
     else if (G.mode === 'bite') input.pressed = true;
     else if (G.mode === 'reeling') {
-      // A competent angler: reel while tension is safe, ease off in a lunge.
-      input.held = G.reel.tension < (G.reel.struggleOn ? 52 : 66);
-      if (shot === 'reel' && G.reel.struggleOn && G.reel.dist < 72 && G.reel.dist > 30) window.__shotReady = true;
+      const r = G.reel;
+      if (shot === 'reel' && catchesDone >= 2) {
+        // Ride the upper green so the leap frame shows a hot tension bar.
+        input.held = r.tension < (r.stamina < 0.35 ? 74 : 60);
+        if (r.leapT > 0.34 && r.leapT < 0.6 && r.tension >= 50) window.__shotReady = true;
+      } else {
+        // A competent angler: reel while tension is safe, ease off in a lunge.
+        input.held = r.tension < (r.struggleOn ? 52 : 66);
+      }
     } else if (G.mode === 'caught') {
       catchesDone++;
       if (shot === 'catch' && catchesDone >= needCatches) { window.__shotReady = true; return input; }
