@@ -394,7 +394,7 @@ function drawHud(ctx, G) {
   ctx.fillRect(0, 0, W, 56);
   ctx.fillStyle = '#e8b64d'; ctx.fillRect(0, 56, W, 2);
   text(ctx, 'LANTERN DOCK', 18, 20, { size: 21, color: '#ffd94d' });
-  text(ctx, `Evening ${G.day}`, 18, 42, { size: 13, color: '#c8bfa8' });
+  text(ctx, `Evening ${G.day} · ${G.weather === 'rain' ? '☔ Rain — rare fish stir!' : '☀ Clear'}`, 18, 42, { size: 13, color: G.weather === 'rain' ? '#9fd8ff' : '#c8bfa8' });
   // evening clock: a bar that fills as dusk deepens into night
   ctx.fillStyle = '#2c3552'; ctx.fillRect(250, 18, 300, 16);
   const cg = ctx.createLinearGradient(250, 0, 550, 0);
@@ -402,7 +402,6 @@ function drawHud(ctx, G) {
   ctx.fillStyle = cg; ctx.fillRect(250, 18, 300 * dayProgress(G), 16);
   ctx.strokeStyle = '#f4ead8'; ctx.lineWidth = 1; ctx.strokeRect(250, 18, 300, 16);
   text(ctx, `${Math.ceil(G.dayLeft)}s of light`, 400, 44, { size: 12, align: 'center', color: '#c8bfa8' });
-  text(ctx, G.weather === 'rain' ? '☔ Rain — rare fish stir!' : '☀ Clear evening', 566, 44, { size: 12, align: 'right', color: G.weather === 'rain' ? '#9fd8ff' : '#ffe9b0' });
   // money and today's counted catch — the running score of the evening
   text(ctx, `Coins ${G.save.coins}`, 640, 20, { size: 17, color: '#ffd94d' });
   text(ctx, `Catch #${G.basket.length}  ·  basket worth ${basketValue(G)} coins`, 640, 42, { size: 13, color: '#a8e0c8' });
@@ -455,7 +454,7 @@ function drawHud(ctx, G) {
   // tension meter: the heart of the reel minigame
   if (G.mode === 'reeling' && G.target) {
     const r = G.reel, limit = tensionLimit(G);
-    const x = 440, y = H - 118, w = 560;
+    const x = 440, y = H - 158, w = 560;
     ctx.fillStyle = 'rgba(12,10,26,0.88)'; ctx.fillRect(x - 12, y - 34, w + 24, 122);
     text(ctx, `Reeling in a ${G.target.species.name} — distance ${Math.max(0, Math.ceil(r.dist))}m`, x + w / 2, y - 16, { size: 14, align: 'center', color: '#ffd94d' });
     ctx.fillStyle = '#3a3f52'; ctx.fillRect(x, y, w, 20);
