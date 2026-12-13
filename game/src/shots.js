@@ -54,7 +54,12 @@ export function createAutopilot(G, shot) {
       if (shot === 'reel' && catchesDone >= 2) {
         // Ride the upper green so the leap frame shows a hot tension bar.
         input.held = r.tension < (r.stamina < 0.35 ? 74 : 60);
-        if (r.leapT > 0.34 && r.leapT < 0.6 && r.tension >= 50) window.__shotReady = true;
+        if (r.leapT > 0.36 && r.leapT < 0.52 && r.tension >= 50) {
+          // Freeze the frame at the leap's peak so the screenshot roundtrip
+          // cannot let the fish fall back into the water.
+          G.timeScale = 0;
+          window.__shotReady = true;
+        }
       } else {
         // A competent angler: reel while tension is safe, ease off in a lunge.
         input.held = r.tension < (r.struggleOn ? 52 : 66);
