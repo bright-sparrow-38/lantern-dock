@@ -1,13 +1,15 @@
 # Lantern Dock
 
+[![make.fun · best-fishing-game-20261213-1200](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
+[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/bright-sparrow-38/lantern-dock/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
+[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/bright-sparrow-38/lantern-dock/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
+
 A dusk fishing game. You fish from a lantern-lit dock as the evening slides
 from orange dusk into deep night: charge a cast, watch the cutaway water
 below the surface, strike when the bobber plunges, then work the tension
 meter to land the fish before the line snaps. Sell the day's catch, upgrade
 your gear, and fill a logbook of twelve invented species — the rare ones
 only come out after dark.
-
-<!-- make.fun badges: the three competition badge lines go here -->
 
 ## Play
 
