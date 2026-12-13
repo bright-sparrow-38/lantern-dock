@@ -7,7 +7,7 @@ import { createGame, update, endDay, sellBasket, startNextDay, W, H } from './si
 import { render, buttons } from './render.js';
 import { loadSave, storeSave, defaultSave } from './save.js';
 import { UPGRADES, BAITS } from './fishdata.js';
-import { initAudio, sfx } from './audio.js';
+import { initAudio, sfx, toggleMute } from './audio.js';
 import { createAutopilot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -65,6 +65,7 @@ window.addEventListener('pointerup', () => {
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); initAudio(); if (!spaceHeld) { spaceHeld = true; input.pressed = true; refreshHeld(); } }
   else if (e.code === 'KeyC') input.recast = true;
+  else if (e.code === 'KeyM') toggleMute();
   else if (e.code === 'KeyB') doAction(G.overlay === 'shop' ? 'close-overlay' : 'open-shop');
   else if (e.code === 'KeyL') doAction(G.overlay === 'codex' ? 'close-overlay' : 'open-codex');
   else if (e.code === 'Escape') doAction('close-overlay');

@@ -30,6 +30,7 @@ export function createGame(save, seed) {
   const G = {
     save, rng: makeRng(seed), t: 0,
     mode: 'idle', overlay: null,
+    weather: 'clear', combo: 0, rippleT: 0,
     dayLeft: DAY_LEN, day: save.daysFished + 1,
     baitIdx: 0, power: 0, powerDir: 1,
     bobber: { x: ROD_TIP.x, y: ROD_TIP.y, tx: 0, flyT: 0, dip: 0 },
@@ -41,6 +42,7 @@ export function createGame(save, seed) {
     particles: [], ripples: [],
     rodBend: 0, castCount: 0,
   };
+  G.weather = G.rng() < 0.4 ? 'rain' : 'clear';   // each evening rolls its own weather
   for (let i = 0; i < 11; i++) spawnFish(G, true);
   return G;
 }
@@ -64,7 +66,8 @@ function pickSpecies(G) {
   const weights = SPECIES.map((s) => {
     const r = RARITIES[s.rarity];
     let w = r.weight + r.night * nf;
-    if (s.rarity >= 2) w *= bait.rareBoost * (1 + 0.25 * G.save.upgrades.lamp);
+    // Rain stirs the rare fish: their spawn weight rises on wet evenings.
+    if (s.rarity >= 2) w *= bait.rareBoost * (1 + 0.25 * G.save.upgrades.lamp) * (G.weather === 'rain' ? 1.6 : 1);
     total += w; return w;
   });
   let roll = G.rng() * total;
@@ -127,23 +130,29 @@ function startReel(G) {
   const fish = G.target;
   fish.state = 'hooked';
   G.mode = 'reeling';
-  G.reel = { dist: 100, tension: 34, struggleT: 1.6 + G.rng() * 1.6, struggleOn: false, stamina: 1, creakT: 0, reelSfxT: 0 };
+  G.reel = { dist: 100, tension: 34, struggleT: 1.6 + G.rng() * 1.6, struggleOn: false, stamina: 1, creakT: 0, reelSfxT: 0, leaped: false, leapT: 0 };
   G.hook.x = fish.x; G.hook.y = fish.y;
   splash(G, G.bobber.x, WATER_Y, 18);
   sfx.bite();
   say(G, `Hooked! A ${fish.species.name} — keep the tension in the green!`, 2.4);
 }
 
-// Land the hooked fish: roll its weight, price it, count it into today's
-// basket and the permanent codex, then show the catch card.
+// Land the hooked fish: roll its weight, price it (with the combo bonus for
+// consecutive catches), count it into today's basket and the permanent
+// codex, then show the catch card.
 export function landFish(G, fish) {
   const s = fish.species;
-  const kg = Math.round((s.minKg + G.rng() * (s.maxKg - s.minKg)) * 10) / 10;
-  const value = fishValue(s, kg);
+  const kg = G._shotKg ?? Math.round((s.minKg + G.rng() * (s.maxKg - s.minKg)) * 10) / 10;
+  G._shotKg = undefined;
+  G.combo += 1;
+  // Combo: from the 3rd consecutive catch, +10% value per combo step, capped +50%.
+  const bonusPct = G.combo >= 3 ? Math.min(50, (G.combo - 2) * 10) : 0;
+  const baseValue = fishValue(s, kg);
+  const value = Math.round(baseValue * (1 + bonusPct / 100));
   const isRecord = recordCatch(G.save, s, kg);
   storeSave(G.save);
   G.basket.push({ species: s, kg, value });
-  G.lastCatch = { species: s, kg, value, isRecord, count: G.basket.length, dayValue: basketValue(G) };
+  G.lastCatch = { species: s, kg, value, baseValue, bonusPct, combo: G.combo, isRecord, count: G.basket.length, dayValue: basketValue(G) };
   G.fishes = G.fishes.filter((f) => f !== fish);
   G.target = null;
   G.mode = 'caught';
@@ -154,6 +163,7 @@ export function landFish(G, fish) {
 }
 
 function loseFish(G, text, sound) {
+  G.combo = 0;   // a lost fish breaks the streak
   if (G.target) { G.target.state = 'flee'; G.target.t = 0; }
   G.target = null;
   G.lostText = text;
@@ -200,6 +210,8 @@ export function startNextDay(G) {
   storeSave(G.save);
   G.day = G.save.daysFished + 1;
   G.dayLeft = DAY_LEN;
+  G.weather = G.rng() < 0.4 ? 'rain' : 'clear';
+  G.combo = 0;
   G.mode = 'idle'; G.overlay = null; G.target = null;
   G.bobber.x = ROD_TIP.x; G.bobber.y = ROD_TIP.y;
   say(G, `Evening ${G.day} on the dock. The lanterns are lit.`, 2.6);
@@ -247,6 +259,8 @@ export function update(G, dt, input) {
 
     case 'waiting': {
       G.waitT += dt;
+      G.rippleT -= dt;   // the bobber rings the surface while it waits
+      if (G.rippleT <= 0) { G.ripples.push({ x: G.bobber.x, y: WATER_Y, r: 3, t: 0 }); G.rippleT = 0.75; }
       const targetY = LAYER_Y[currentBait(G).depth];
       G.hook.y += (targetY - G.hook.y) * Math.min(1, dt * 1.6);
       G.bobber.dip *= 0.92;
@@ -294,9 +308,12 @@ export function update(G, dt, input) {
       }
       r.tension = Math.max(0, r.tension);
       const inGreen = r.tension >= 28 && r.tension <= 78;
+      // Stamina: lunges burn it, green-zone reeling burns it faster. A spent
+      // fish stops lunging and, close to the dock, throws one last leap.
+      if (r.struggleOn) r.stamina = Math.max(0, r.stamina - dt * 0.045);
       if (input.held) {
         r.dist -= (inGreen ? 14.5 : 7) * reelSpeedMult(G) * (0.65 + 0.35 * r.stamina) * dt;
-        if (inGreen) r.stamina = Math.max(0.25, r.stamina - dt * 0.07);
+        if (inGreen) r.stamina = Math.max(0, r.stamina - dt * 0.09);
       } else {
         r.dist += (r.struggleOn ? 4.6 : 1.1) * dt;   // slack line lets it run
       }
@@ -305,8 +322,17 @@ export function update(G, dt, input) {
       const k = 1 - Math.max(0, r.dist) / 100;
       f.x = G.hook.x + (378 - G.hook.x) * k + Math.sin(G.t * (r.struggleOn ? 16 : 6)) * (r.struggleOn ? 13 : 4);
       f.y = G.hook.y + (WATER_Y + 26 - G.hook.y) * k * k;
+      if (!r.leaped && r.stamina <= 0.15 && r.dist < 42) {
+        r.leaped = true; r.leapT = 0.85;
+        splash(G, f.x, WATER_Y, 30); sfx.splash();
+        say(G, 'It leaps clear of the water — almost yours!', 1.6);
+      }
+      if (r.leapT > 0) {
+        r.leapT -= dt;
+        f.y = WATER_Y - Math.sin(Math.max(0, r.leapT) / 0.85 * Math.PI) * 86;
+      }
       f.dir = -1;
-      G.rodBend = 0.25 + (r.tension / limit) * 0.85;
+      G.rodBend = 0.2 + (r.tension / limit) * 1.15;
       if (r.tension >= limit) loseFish(G, 'SNAP! The line gave out under the strain.', sfx.snap);
       else if (r.dist >= 112) loseFish(G, 'It shook free in the slack and was gone.', sfx.escape);
       else if (r.dist <= 0) landFish(G, f);

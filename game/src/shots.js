@@ -9,16 +9,25 @@
 // genuinely on screen.
 
 import { startCast, endDay } from './sim.js';
+import { SPECIES } from './fishdata.js';
 
 export function createAutopilot(G, shot) {
   let stage = 'cast';
   let catchesDone = 0;
   const needCatches = shot === 'catch' ? 3 : shot === 'shop' ? 3 : 0;
   G.timeScale = shot === 'catch' || shot === 'shop' ? 3.0 : 1.6;
+  // Weather per shot: a golden clear cover, a rainy fight, a clear trophy.
+  G.weather = shot === 'reel' ? 'rain' : 'clear';
 
   function hurryTheFish() {
     const f = G.target;
     if (!f || G.mode !== 'waiting') return;
+    // The catch shot's third fish is the trophy: a heavy Dusk Leviathan,
+    // landed through the same reel physics as any other catch.
+    if (shot === 'catch' && catchesDone === 2) {
+      f.species = SPECIES.find((s) => s.id === 'dusk-leviathan');
+      G._shotKg = 9.8;
+    }
     f.x = G.hook.x + 18; f.y = G.hook.y;
     f.state = 'nibble'; f.t = 0.9;   // next update tick turns this into a real bite
   }
